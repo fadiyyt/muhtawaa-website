@@ -263,6 +263,30 @@
     {
       "path": "/tools/hijri-days-difference",
       "title": "حاسبة الأيام بين تاريخين هجريين"
+    },
+    {
+      "path": "/tools/pdf-to-jpg",
+      "title": "تحويل PDF إلى JPG وPNG"
+    },
+    {
+      "path": "/tools/heic-to-jpg",
+      "title": "تحويل HEIC إلى JPG"
+    },
+    {
+      "path": "/tools/pdf-compressor",
+      "title": "ضغط ملفات PDF"
+    },
+    {
+      "path": "/tools/pdf-to-word",
+      "title": "تحويل PDF إلى Word"
+    },
+    {
+      "path": "/tools/arabic-ocr",
+      "title": "استخراج النص العربي من الصور وPDF"
+    },
+    {
+      "path": "/tools/video-to-mp3",
+      "title": "تحويل الفيديو إلى MP3"
     }
   ]
 }

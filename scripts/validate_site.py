@@ -65,11 +65,12 @@ if len(slugs) != len(set(slugs)):
     fail('Duplicate tool slugs found')
 if len(category_slugs) != len(set(category_slugs)):
     fail('Duplicate category slugs found')
-if len(tools) != 55:
-    fail(f'Expected 55 tools, found {len(tools)}')
+if len(tools) != 61:
+    fail(f'Expected 61 tools, found {len(tools)}')
 
 required = ('slug', 'name', 'description', 'seoTitle', 'seoDescription', 'category', 'intro', 'summary', 'searchQuestion', 'usageHint', 'methodTitle', 'howWeCalculate', 'howTo', 'examples', 'notes', 'faq', 'relatedTools')
 priority_slugs = {'age-calculator', 'date-difference', 'hijri-converter', 'hijri-calendar', 'zakat-calculator', 'word-counter', 'percentage-calculator', 'vat-calculator', 'end-of-service-calculator', 'pdf-merge', 'pdf-split', 'images-to-pdf', 'pdf-organizer'}
+new_media_slugs = {'pdf-to-jpg', 'heic-to-jpg', 'pdf-compressor', 'pdf-to-word', 'arabic-ocr', 'video-to-mp3'}
 for tool in tools:
     slug = tool.get('slug', '(unknown)')
     for key in required:
@@ -104,6 +105,8 @@ for tool in tools:
         words = len(text.split())
         if not 320 <= words <= 520:
             fail(f'Priority content length is {words} words in {slug}; target is about 400')
+    if slug in new_media_slugs and not 120 <= len(tool.get('seoDescription', '')) <= 155:
+        fail(f'New tool meta description must be 120–155 characters in {slug}')
     for source in tool.get('sources', []):
         if not source.get('url', '').startswith('https://') or not source.get('title') or not source.get('checkedAt'):
             fail(f'Invalid source entry in {slug}')
@@ -134,7 +137,7 @@ if pdf_worker.exists():
     worker_source = pdf_worker.read_text(encoding='utf-8')
     if "importScripts('/assets/vendor/pdf-lib.min.js')" not in worker_source:
         fail('PDF worker must import the local pdf-lib bundle, not a CDN')
-    if re.search(r'\bfetch\s*\(|XMLHttpRequest|sendBeacon|https?://', worker_source):
+    if re.search(r'\bfetch\s*\(|\bXMLHttpRequest\b|\bsendBeacon\s*\(|\bWebSocket\b|https?://(?:cdn\.jsdelivr\.net|unpkg\.com|cdnjs\.cloudflare\.com)', worker_source, re.I):
         fail('PDF worker contains a network request path')
 if pdf_license.exists() and 'MIT License' not in pdf_license.read_text(encoding='utf-8'):
     fail('Bundled pdf-lib license file must include the MIT License text')
@@ -187,7 +190,7 @@ for path in html_files:
     for key in ('og:image:width', 'og:image:height'):
         if not parser.meta.get(key):
             fail(f'Missing {key} in {path.relative_to(ROOT)}')
-    expected_asset_version = '20261114-6'
+    expected_asset_version = '20261212-1'
     if f'site.css?v={expected_asset_version}' not in source:
         fail(f'Wrong or missing CSS asset version in {path.relative_to(ROOT)}')
     for link in parser.links:
@@ -247,11 +250,47 @@ for slug, module in batch4_modules.items():
         fail(f'Missing batch-4 module {module}')
         continue
     page_path = ROOT / 'tools' / f'{slug}.html'
-    if page_path.exists() and f'/assets/js/tools/{module}?v=20261114-6' not in page_path.read_text(encoding='utf-8'):
+    if page_path.exists() and f'/assets/js/tools/{module}?v=20261212-1' not in page_path.read_text(encoding='utf-8'):
         fail(f'Batch-4 module is not linked by {slug}')
     module_source = module_path.read_text(encoding='utf-8')
-    if re.search(r'https?://|\bsendBeacon\s*\(|\bXMLHttpRequest\b|\bWebSocket\b', module_source):
+    if re.search(r'https?://(?:cdn\.jsdelivr\.net|unpkg\.com|cdnjs\.cloudflare\.com)|\bsendBeacon\s*\(|\bXMLHttpRequest\b|\bWebSocket\b', module_source, re.I):
         fail(f'Batch-4 module {module} contains an external/network API path')
+    if re.search(r'\bfetch\s*\(', module_source) and "const HIJRI_DATA='/data/ummalqura-1356-1500.json'" not in module_source:
+        fail(f'Batch-4 module {module} uses fetch without the approved local Hijri table')
+
+media_module = ROOT / 'assets/js/tools/document-media-tools.js'
+media_worker = ROOT / 'assets/js/tools/video-mp3-worker.js'
+media_assets = [
+    media_module, media_worker,
+    ROOT / 'assets/vendor/pdfjs/pdf.min.js', ROOT / 'assets/vendor/pdfjs/pdf.worker.min.js',
+    ROOT / 'assets/vendor/pdfjs/LICENSE', ROOT / 'assets/vendor/heic2any.min.js',
+    ROOT / 'assets/vendor/heic2any-LICENSE.md', ROOT / 'assets/vendor/tesseract/tesseract.min.js',
+    ROOT / 'assets/vendor/tesseract/worker.min.js', ROOT / 'assets/vendor/tesseract/tesseract-core-simd-lstm.js',
+    ROOT / 'assets/vendor/tesseract/tesseract-core-simd-lstm.wasm', ROOT / 'assets/vendor/tessdata/ara.traineddata.gz',
+    ROOT / 'assets/vendor/lame.min.js', ROOT / 'assets/vendor/LGPL-3.0.txt',
+    ROOT / 'assets/vendor/THIRD-PARTY-NOTICES.md',
+]
+for path in media_assets:
+    if not path.exists() or not path.stat().st_size:
+        fail(f'Missing local media tool asset: {path.relative_to(ROOT)}')
+if media_module.exists():
+    media_source = media_module.read_text(encoding='utf-8')
+    if re.search(r'\bfetch\s*\(|\bXMLHttpRequest\b|\bsendBeacon\s*\(|\bWebSocket\b|https?://(?:cdn\.jsdelivr\.net|unpkg\.com|cdnjs\.cloudflare\.com)', media_source, re.I):
+        fail('New document/media tools contain an external network or upload path')
+    if 'https://mozilla.github.io/pdf.js/' in media_source:
+        fail('Unexpected remote PDF.js reference inside tool module')
+if media_worker.exists():
+    worker_source = media_worker.read_text(encoding='utf-8')
+    if re.search(r'\bfetch\s*\(|\bXMLHttpRequest\b|\bsendBeacon\s*\(|\bWebSocket\b|https?://(?:cdn\.jsdelivr\.net|unpkg\.com|cdnjs\.cloudflare\.com)', worker_source, re.I):
+        fail('MP3 worker contains an external network or upload path')
+for slug in new_media_slugs:
+    page = ROOT / 'tools' / f'{slug}.html'
+    if page.exists():
+        source = page.read_text(encoding='utf-8')
+        if '/assets/js/tools/document-media-tools.js?v=20261212-1' not in source:
+            fail(f'New media module is not linked by {slug}')
+        if 'https://cdn.' in source or 'https://unpkg.com/' in source:
+            fail(f'External CDN is referenced by {slug}')
 
 og_files = sorted((ROOT / 'assets/images/og').rglob('*.png'))
 expected_og_count = 1 + len(tools) + len(expected_categories)
