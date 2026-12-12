@@ -12,25 +12,15 @@ CURRENT = json.loads((ROOT / 'data/tools.json').read_text(encoding='utf-8'))
 base_tools = {tool['slug']: tool for tool in BASE['tools']}
 current_tools = {tool['slug']: tool for tool in CURRENT['tools']}
 new_slugs = {
-    'length-converter','weight-converter','temperature-converter','area-converter','volume-converter',
-    'speed-converter','pressure-converter','energy-converter','data-size-converter','time-unit-converter',
-    'percentage-adjustment','percent-of-number','percentage-difference','average-calculator','ratio-proportion-calculator',
-    'gcd-lcm-calculator','simple-interest-calculator','compound-interest-calculator',
-    'character-counter','case-converter','arabic-diacritics-remover','duplicate-spaces-remover','reverse-text','alphabetize-list','text-compare',
-    'date-offset-calculator','business-days-calculator','iso-week-calculator','date-countdown','hijri-days-difference',
+    'pdf-to-jpg','heic-to-jpg','pdf-compressor','pdf-to-word','arabic-ocr','video-to-mp3',
 }
-assert len(new_slugs) == 30 and set(current_tools) == set(base_tools) | new_slugs
-allowed_new = {'seoDescription', 'relatedTools', 'pageNote'}
-allowed_old_links = {'percentage-calculator', 'discount-calculator'}
+assert len(base_tools) == 55 and len(new_slugs) == 6 and set(current_tools) == set(base_tools) | new_slugs
 for slug, before in base_tools.items():
     after = current_tools[slug]
-    allowed = allowed_new if slug in new_slugs else ({'relatedTools'} if slug in allowed_old_links else set())
-    before_fixed = {k: v for k, v in before.items() if k not in allowed}
-    after_fixed = {k: v for k, v in after.items() if k not in allowed}
-    assert before_fixed == after_fixed, f'Unexpected existing text/field change: {slug}'
+    assert before == after, f'Unexpected existing tool change: {slug}'
 
 metas = [current_tools[slug]['seoDescription'] for slug in sorted(new_slugs)]
-assert len(set(metas)) == 30, 'Meta descriptions must be unique'
+assert len(set(metas)) == 6, 'Meta descriptions must be unique'
 for slug in new_slugs:
     tool = current_tools[slug]
     meta = tool['seoDescription']
@@ -88,6 +78,9 @@ def sitemap_urls(text):
     return {node.findtext('s:loc', namespaces=ns) for node in root.findall('s:url', ns)}
 base_sitemap = subprocess.check_output(['git','show','origin/main:sitemap.xml'],cwd=ROOT,text=True)
 current_sitemap = (ROOT/'sitemap.xml').read_text(encoding='utf-8')
-assert sitemap_urls(base_sitemap) == sitemap_urls(current_sitemap), 'sitemap routes/count changed'
-assert len(sitemap_urls(current_sitemap)) == 65
-print('PASS: 30 unique 120–155-character meta descriptions; curated 3–4 related links; existing text unchanged; legacy inbound links; 10 inclusive business days; decimal/binary conversions; sitemap remains 65 URLs.')
+base_urls=sitemap_urls(base_sitemap)
+current_urls=sitemap_urls(current_sitemap)
+expected_added={f'https://muhtawaa.com/tools/{slug}' for slug in new_slugs}
+assert current_urls-base_urls == expected_added, 'sitemap must add only the six new tool routes'
+assert base_urls <= current_urls and len(current_urls) == 71
+print('PASS: six unique 120–155-character meta descriptions; curated 3–4 related links; all 55 existing records unchanged; business-day and unit-system boundaries; sitemap adds exactly six URLs.')

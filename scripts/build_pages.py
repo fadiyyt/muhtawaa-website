@@ -11,7 +11,7 @@ from generate_og_images import generate_og_images
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / 'data' / 'tools.json'
-ASSET_VERSION = '20261114-6'
+ASSET_VERSION = '20261212-1'
 SITE_URL = 'https://muhtawaa.com'
 
 
@@ -165,13 +165,28 @@ def tool_app_config(tool):
         'pdf-split': 'pdf-tools.js',
         'images-to-pdf': 'pdf-tools.js',
         'pdf-organizer': 'pdf-tools.js',
+        'pdf-to-jpg': 'document-media-tools.js',
+        'heic-to-jpg': 'document-media-tools.js',
+        'pdf-compressor': 'document-media-tools.js',
+        'pdf-to-word': 'document-media-tools.js',
+        'arabic-ocr': 'document-media-tools.js',
+        'video-to-mp3': 'document-media-tools.js',
     }
     modules.update({slug: 'converter-family.js' for slug in ('length-converter', 'weight-converter', 'temperature-converter', 'area-converter', 'volume-converter', 'speed-converter', 'pressure-converter', 'energy-converter', 'data-size-converter', 'time-unit-converter')})
     modules.update({slug: 'math-family.js' for slug in ('percentage-adjustment', 'percent-of-number', 'percentage-difference', 'average-calculator', 'ratio-proportion-calculator', 'gcd-lcm-calculator', 'simple-interest-calculator', 'compound-interest-calculator')})
     modules.update({slug: 'text-family.js' for slug in ('character-counter', 'case-converter', 'arabic-diacritics-remover', 'duplicate-spaces-remover', 'reverse-text', 'alphabetize-list', 'text-compare')})
     modules.update({slug: 'date-family.js' for slug in ('date-offset-calculator', 'business-days-calculator', 'iso-week-calculator', 'date-countdown', 'hijri-days-difference')})
     module_file = modules.get(tool['slug'])
-    module_markup = f'<script src="/assets/js/tools/{module_file}?v={ASSET_VERSION}" defer></script>' if module_file else ''
+    dependencies = {
+        'pdf-to-jpg': ('/assets/vendor/pdfjs/pdf.min.js',),
+        'pdf-compressor': ('/assets/vendor/pdfjs/pdf.min.js', '/assets/vendor/pdf-lib.min.js'),
+        'pdf-to-word': ('/assets/vendor/pdfjs/pdf.min.js',),
+        'arabic-ocr': ('/assets/vendor/pdfjs/pdf.min.js', '/assets/vendor/tesseract/tesseract.min.js'),
+        'heic-to-jpg': ('/assets/vendor/heic2any.min.js',),
+    }
+    module_markup = ''.join(f'<script src="{path}?v={ASSET_VERSION}" defer></script>' for path in dependencies.get(tool['slug'], ()))
+    if module_file:
+        module_markup += f'<script src="/assets/js/tools/{module_file}?v={ASSET_VERSION}" defer></script>'
     return settings_attr, module_markup
 
 

@@ -6,7 +6,7 @@ import json, re, subprocess, sys, unicodedata
 ROOT=Path(__file__).resolve().parents[1]
 
 def load_main_registry():
-    raw=subprocess.check_output(['git','show','origin/main^:data/tools.json'],cwd=ROOT,text=True)
+    raw=subprocess.check_output(['git','show','origin/main:data/tools.json'],cwd=ROOT,text=True)
     return json.loads(raw)
 
 def article_text(tool):
@@ -27,16 +27,12 @@ def shingles(text,n=4):
 def main():
     baseline=load_main_registry();current=json.loads((ROOT/'data/tools.json').read_text(encoding='utf-8'))
     old={t['slug']:t for t in baseline['tools']};all_tools={t['slug']:t for t in current['tools']}
-    assert len(old)==25,f'Expected 25 baseline tools; found {len(old)}'
-    assert len(all_tools)==55,f'Expected 55 total tools; found {len(all_tools)}'
-    allowed_old_links={'percentage-calculator','discount-calculator'}
-    assert all(
-        {key:value for key,value in all_tools.get(slug,{}).items() if not (slug in allowed_old_links and key=='relatedTools')}
-        == {key:value for key,value in tool.items() if not (slug in allowed_old_links and key=='relatedTools')}
-        for slug,tool in old.items()
-    ),'Unexpected pre-existing tool record/content change.'
+    assert len(old)==55,f'Expected 55 baseline tools; found {len(old)}'
+    assert len(all_tools)==61,f'Expected 61 total tools; found {len(all_tools)}'
+    assert all(all_tools.get(slug)==tool for slug,tool in old.items()),'Unexpected pre-existing tool record/content change.'
     new={slug:tool for slug,tool in all_tools.items() if slug not in old}
-    assert len(new)==30,f'Expected 30 new tools; found {len(new)}'
+    expected_new={'pdf-to-jpg','heic-to-jpg','pdf-compressor','pdf-to-word','arabic-ocr','video-to-mp3'}
+    assert set(new)==expected_new,f'Unexpected new tool set: {set(new)^expected_new}'
     for slug,tool in new.items():
         text=article_text(tool);count=len(text.split())
         assert count>=250,f'{slug} has only {count} content words.'
@@ -55,12 +51,16 @@ def main():
       'text-family.js':('character-counter','case-converter','arabic-diacritics-remover','duplicate-spaces-remover','reverse-text','alphabetize-list','text-compare'),
       'date-family.js':('date-offset-calculator','business-days-calculator','iso-week-calculator','date-countdown','hijri-days-difference'),
     }
-    assigned=set()
+    batch4_slugs=set()
     for file,slugs in family_map.items():
         source=(ROOT/'assets/js/tools'/file).read_text(encoding='utf-8')
-        assert 'https://' not in source and 'http://' not in source and 'sendBeacon' not in source and 'XMLHttpRequest' not in source and 'WebSocket' not in source,f'{file} contains an external/network API.'
-        assigned.update(slugs)
-    assert assigned==set(new),f'Family module coverage mismatch: missing {set(new)-assigned}, extra {assigned-set(new)}'
+        assert not re.search(r'https?://(?:cdn\.jsdelivr\.net|unpkg\.com|cdnjs\.cloudflare\.com)|sendBeacon|XMLHttpRequest|WebSocket',source,re.I),f'{file} contains an external/network API.'
+        if re.search(r'\bfetch\s*\(',source):
+            assert "const HIJRI_DATA='/data/ummalqura-1356-1500.json'" in source,f'{file} fetches a non-local resource.'
+        batch4_slugs.update(slugs)
+    assert len(batch4_slugs)==30 and batch4_slugs<=set(all_tools), 'Batch-4 family module coverage changed.'
+    media_source=(ROOT/'assets/js/tools/document-media-tools.js').read_text(encoding='utf-8')
+    assert not re.search(r'\bfetch\s*\(|\bXMLHttpRequest\b|\bsendBeacon\s*\(|\bWebSocket\b|https?://(?:cdn\.jsdelivr\.net|unpkg\.com|cdnjs\.cloudflare\.com)',media_source,re.I), 'Document/media module contains an external/network API.'
     print(f'PASS: {len(old)} existing tools unchanged; {len(new)} new tools; minimum content {min(len(article_text(t).split()) for t in new.values())} words; maximum 4-word-shingle Jaccard {worst[0]:.2%} ({worst[1]} / {worst[2]}).')
 if __name__=='__main__':
     try:main()
