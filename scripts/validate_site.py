@@ -155,7 +155,7 @@ def png_dimensions(path):
 
 
 expected_categories = {category['slug'] for category in categories if any(tool.get('category') == category['slug'] for tool in tools)}
-html_files = [ROOT / name for name in ('index.html', 'tools.html', 'about.html', 'privacy.html', 'contact.html', '404.html')]
+html_files = [ROOT / name for name in ('index.html', 'tools.html', 'about.html', 'privacy.html', 'terms.html', 'contact.html', '404.html')]
 html_files += sorted((ROOT / 'tools').glob('*.html'))
 html_files += sorted((ROOT / 'categories').glob('*.html'))
 for path in html_files:
@@ -306,7 +306,7 @@ for category in expected_categories:
     if not (ROOT / 'assets/images/og/categories' / f'{category}.png').exists():
         fail(f'Missing category OG image for {category}')
 
-expected_routes = {'/', '/tools', '/about', '/privacy', '/contact'} | {f'/categories/{slug}' for slug in expected_categories} | {f'/tools/{slug}' for slug in slugs}
+expected_routes = {'/', '/tools', '/about', '/privacy', '/terms', '/contact'} | {f'/categories/{slug}' for slug in expected_categories} | {f'/tools/{slug}' for slug in slugs}
 try:
     routes = json.loads((ROOT / 'manus-routes.json').read_text(encoding='utf-8'))
     route_paths = [item['path'] for item in routes['routes']]

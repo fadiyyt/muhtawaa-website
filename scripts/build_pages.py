@@ -134,7 +134,7 @@ def footer():
     return '''<footer class="site-footer"><div class="container footer-grid">
   <div><a class="brand" href="/"><span class="brand-mark" aria-hidden="true">✦</span><span>محتوى أدوات</span></a><p>أدوات عربية مجانية تنجز المهمة بسرعة ووضوح، مع احترام خصوصية ملفاتك ونصوصك.</p></div>
   <div><h3>استكشف</h3><div class="footer-links"><a href="/tools">كل الأدوات</a><a href="/about">عن المنصة</a><a href="/contact">تواصل معنا</a></div></div>
-  <div><h3>معلومات</h3><div class="footer-links"><a href="/privacy">الخصوصية</a><a href="/sitemap.xml">خريطة الموقع</a><a href="/robots.txt">robots.txt</a></div></div>
+  <div><h3>معلومات</h3><div class="footer-links"><a href="/privacy">الخصوصية</a><a href="/terms">شروط الاستخدام</a><a href="/sitemap.xml">خريطة الموقع</a><a href="/robots.txt">robots.txt</a></div></div>
 </div><div class="container copyright">© 2026 محتوى أدوات — مشروع عربي يتوسع بأدوات عملية.</div></footer>'''
 
 
@@ -283,7 +283,7 @@ def write_site(data):
         if category_tools:
             (ROOT / 'categories' / f"{category['slug']}.html").write_text(category_page(category, tools), encoding='utf-8')
     category_urls = [f"/categories/{category['slug']}" for category in category_data if any(tool['category'] == category['slug'] for tool in tools)]
-    urls = ['/', '/tools', '/about', '/privacy', '/contact'] + category_urls + [f"/tools/{tool['slug']}" for tool in tools]
+    urls = ['/', '/tools', '/about', '/privacy', '/terms', '/contact'] + category_urls + [f"/tools/{tool['slug']}" for tool in tools]
     sitemap_urls = [url for url in urls if url != '/categories/documents']
     url_xml = '\n'.join(f'  <url><loc>{SITE_URL}{url}</loc><lastmod>{lastmod_for(url, previous)}</lastmod></url>' for url in sitemap_urls)
     (ROOT / 'sitemap.xml').write_text(f'''<?xml version="1.0" encoding="UTF-8"?>
@@ -291,7 +291,7 @@ def write_site(data):
 {url_xml}
 </urlset>
 ''', encoding='utf-8')
-    routes = [{'path': url, 'title': 'الرئيسية' if url == '/' else 'كل الأدوات' if url == '/tools' else next((c['name'] for c in category_data if url == f"/categories/{c['slug']}"), next((t['name'] for t in tools if url == f"/tools/{t['slug']}"), url))} for url in urls]
+    routes = [{'path': url, 'title': 'الرئيسية' if url == '/' else 'كل الأدوات' if url == '/tools' else 'شروط الاستخدام وإخلاء المسؤولية' if url == '/terms' else next((c['name'] for c in category_data if url == f"/categories/{c['slug']}"), next((t['name'] for t in tools if url == f"/tools/{t['slug']}"), url))} for url in urls]
     (ROOT / 'manus-routes.json').write_text(json.dumps({'routes': routes}, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
     return generated_images
 
