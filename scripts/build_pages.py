@@ -2,6 +2,7 @@
 """Generate the static Arabic tools site and social cards from data/tools.json."""
 from html import escape
 from pathlib import Path
+from datetime import date, datetime, timedelta, timezone
 import json
 import subprocess
 import sys
@@ -11,12 +12,145 @@ from generate_og_images import generate_og_images
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / 'data' / 'tools.json'
-ASSET_VERSION = '20261214-2'
+ASSET_VERSION = '20261214-3'
 SITE_URL = 'https://muhtawaa.com'
+HIJRI_DATA = ROOT / 'data' / 'ummalqura-1356-1500.json'
+ARABIC_WEEKDAYS = ('الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت', 'الأحد')
+ARABIC_MONTHS = ('يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر')
+HIJRI_MONTHS = ('محرم', 'صفر', 'ربيع الأول', 'ربيع الآخر', 'جمادى الأولى', 'جمادى الآخرة', 'رجب', 'شعبان', 'رمضان', 'شوال', 'ذو القعدة', 'ذو الحجة')
+_HIJRI_INDEX = None
 
 
 def load_data():
     return json.loads(DATA.read_text(encoding='utf-8'))
+
+
+def saudi_today():
+    return datetime.now(timezone(timedelta(hours=3))).date()
+
+
+def hijri_index():
+    global _HIJRI_INDEX
+    if _HIJRI_INDEX is None:
+        payload = json.loads(HIJRI_DATA.read_text(encoding='utf-8'))
+        start = date.fromisoformat(payload['gregorianStart'])
+        codes = payload['hijriDateByGregorianDay']
+        _HIJRI_INDEX = {'start': start, 'codes': codes, 'positions': {int(code): i for i, code in enumerate(codes)}}
+    return _HIJRI_INDEX
+
+
+def hijri_parts(gregorian_date, index):
+    offset = (gregorian_date - index['start']).days
+    if offset < 0 or offset >= len(index['codes']):
+        raise ValueError('تاريخ البناء خارج نطاق جدول أم القرى المحلي.')
+    code = int(index['codes'][offset])
+    return {'year': code // 10000, 'month': (code // 100) % 100, 'day': code % 100}
+
+
+def hijri_event(year, month, day_value, index):
+    code = year * 10000 + month * 100 + day_value
+    offset = index['positions'].get(code)
+    if offset is None:
+        return None
+    event_date = index['start'] + timedelta(days=offset)
+    return {'date': event_date, 'year': year, 'month': month, 'day': day_value,
+            'hijriLabel': f'{day_value} {HIJRI_MONTHS[month - 1]} {year} هـ'}
+
+
+def next_hijri_event(month, day_value, reference, index):
+    current_year = hijri_parts(reference, index)['year']
+    for year in range(current_year, 1501):
+        event = hijri_event(year, month, day_value, index)
+        if event and event['date'] >= reference:
+            event['daysRemaining'] = (event['date'] - reference).days
+            return event
+    raise ValueError('الموعد التالي خارج نطاق جدول أم القرى المحلي.')
+
+
+def format_arabic_date(value):
+    return f'{ARABIC_WEEKDAYS[value.weekday()]} {value.day} {ARABIC_MONTHS[value.month - 1]} {value.year}'
+
+
+def event_page_context(tool, reference=None):
+    page_type = tool.get('eventPage')
+    if page_type not in {'ramadan', 'eids'}:
+        return None
+    reference = reference or saudi_today()
+    index = hijri_index()
+    links = []
+    observations = []
+    if page_type == 'ramadan':
+        ramadan = next_hijri_event(9, 1, reference, index)
+        sighting = hijri_event(ramadan['year'], 8, 29, index)
+        events = [{'key': 'ramadan', 'title': 'بداية رمضان المتوقعة', **ramadan}]
+        observations = [{'key': 'ramadan', 'title': 'ليلة تحري هلال رمضان', **sighting}]
+        links = [{'href': '/tools/eid-dates', 'label': 'موعد عيد الفطر وعيد الأضحى'},
+                 {'href': '/tools/zakat-calculator', 'label': 'حاسبة الزكاة'}]
+        year = ramadan['date'].year
+        title = f"كم باقي على رمضان {year} ({ramadan['year']})؟ العد التنازلي"
+        description = f"كم باقي على رمضان {year} ({ramadan['year']})؟ يبدأ الشهر {format_arabic_date(ramadan['date'])} حسب أم القرى؛ اعرف الأيام المتبقية وموعد ليلة تحري الهلال."
+    else:
+        fitr = next_hijri_event(10, 1, reference, index)
+        adha = next_hijri_event(12, 10, reference, index)
+        arafah = hijri_event(adha['year'], 12, 9, index)
+        shawwal_sighting = hijri_event(fitr['year'], 9, 29, index)
+        dhul_hijjah_sighting = hijri_event(adha['year'], 11, 29, index)
+        events = [
+            {'key': 'fitr', 'title': 'عيد الفطر المتوقع', **fitr},
+            {'key': 'arafah', 'title': 'يوم عرفة', **arafah},
+            {'key': 'adha', 'title': 'عيد الأضحى المتوقع', **adha},
+        ]
+        observations = [
+            {'key': 'shawwal', 'title': 'ليلة تحري هلال شوال', **shawwal_sighting},
+            {'key': 'dhul-hijjah', 'title': 'ليلة تحري هلال ذي الحجة', **dhul_hijjah_sighting},
+        ]
+        links = [{'href': '/tools/ramadan-countdown', 'label': 'كم باقي على رمضان؟'}]
+        if fitr['date'].year == adha['date'].year and fitr['year'] == adha['year']:
+            title = f"موعد عيد الفطر وعيد الأضحى {fitr['date'].year} – {fitr['year']}"
+        else:
+            title = f"موعد عيد الفطر {fitr['date'].year} وعيد الأضحى {adha['date'].year} – {fitr['year']}/{adha['year']}"
+        description = (f"موعد عيد الفطر والأضحى {fitr['date'].year} – {fitr['year']} المتوقع: "
+                       f"الفطر {format_arabic_date(fitr['date'])}، والأضحى {format_arabic_date(adha['date'])}. "
+                       'اعرف يوم عرفة وليلة تحري الهلال حسب أم القرى.')
+    return {'reference': reference, 'events': events, 'observations': observations, 'links': links,
+            'title': title, 'description': description}
+
+
+def prepare_tool(tool, reference=None):
+    prepared = dict(tool)
+    context = event_page_context(tool, reference)
+    if context:
+        prepared['seoTitle'] = context['title']
+        prepared['seoDescription'] = context['description']
+        prepared['searchQuestion'] = context['title']
+        prepared['_eventAnswer'] = context
+    return prepared
+
+
+def event_answer_markup(context):
+    if not context:
+        return ''
+    event_items = []
+    for event in context['events']:
+        days = event.get('daysRemaining')
+        countdown = '' if days is None else f'<p class="event-answer-countdown" data-event-countdown="{escape(event["key"], quote=True)}">{("المناسبة اليوم" if days == 0 else f"باقي {days} يومًا")}</p>'
+        event_items.append(
+            f'<div class="event-answer-item" data-event-card="{escape(event["key"], quote=True)}">'
+            f'<h2>{escape(event["title"])}</h2>'
+            f'<p class="event-answer-date"><time datetime="{event["date"].isoformat()}" data-event-date="{escape(event["key"], quote=True)}">{escape(format_arabic_date(event["date"]))}</time></p>'
+            f'<p class="event-answer-hijri" data-event-hijri="{escape(event["key"], quote=True)}">{escape(event["hijriLabel"])}</p>{countdown}</div>'
+        )
+    observations = ''.join(
+        f'<p class="event-answer-observation" data-observation="{escape(item["key"], quote=True)}">'
+        f'<strong>{escape(item["title"])}:</strong> <span data-observation-date="{escape(item["key"], quote=True)}">'
+        f'مساء {escape(format_arabic_date(item["date"]))} ({escape(item["hijriLabel"])})</span>.</p>' for item in context['observations']
+    )
+    links = ''.join(f'<a href="{escape(item["href"], quote=True)}">{escape(item["label"])}</a>' for item in context['links'])
+    return (f'<section class="event-answer" aria-label="الموعد المتوقع حسب أم القرى" aria-live="polite">'
+            f'<p class="event-answer-kicker">الموعد المتوقع حسب جدول أم القرى</p>'
+            f'<div class="event-answer-grid">{"".join(event_items)}</div>{observations}'
+            f'<p class="event-answer-caveat">قد يختلف الموعد بعد تحري الهلال والإعلان الرسمي.</p>'
+            f'<nav class="event-answer-links" aria-label="روابط مرتبطة بالموعد">{links}</nav></section>')
 
 
 def output_path_for(url):
@@ -229,8 +363,13 @@ def tool_page(tool, tools):
     page_note_markup = f'<aside class="formula-card"><strong>توضيح وحدات البيانات:</strong><p>{escape(page_note)}</p></aside>' if page_note else ''
     image_path = f'/assets/images/og/tools/{tool["slug"]}.png'
     search_question = tool.get('searchQuestion', tool['name'])
+    answer_markup = event_answer_markup(tool.get('_eventAnswer'))
+    hero_grid_class = 'tool-hero-grid event-tool-hero-grid' if answer_markup else 'tool-hero-grid'
+    summary_markup = f'<p class="tool-answer">{escape(tool.get("summary", tool["description"]))}</p>'
+    hero_copy_markup = f'<div class="tool-hero-copy"><h1>{escape(search_question)}</h1>{answer_markup}</div>' if answer_markup else f'<div class="tool-hero-copy"><h1>{escape(search_question)}</h1>{summary_markup}</div>'
+    summary_after_panel = summary_markup if answer_markup else ''
     return f'''{head(tool['seoTitle'], tool['seoDescription'], '/tools/' + tool['slug'], extra, image_path, search_question)}
-<body>{header('tools')}<main id="main"><section class="page-hero tool-page-hero"><div class="container"><div class="breadcrumbs"><a href="/">الرئيسية</a><span>/</span><a href="/tools">الأدوات</a><span>/</span><span>{escape(tool['name'])}</span></div><div class="tool-hero-grid"><div class="tool-hero-copy"><h1>{escape(search_question)}</h1><p class="tool-answer">{escape(tool.get('summary', tool['description']))}</p></div><div class="tool-panel"><h2>{escape(tool['name'])}</h2><p class="tool-instruction">{escape(tool.get('usageHint', 'أدخل البيانات المطلوبة ثم راجع النتيجة.'))}</p><div class="tool-app" data-tool="{escape(tool['slug'])}"{settings_attr}><noscript>تحتاج هذه الأداة إلى تفعيل JavaScript لعرض الحقول والنتيجة التفاعلية.</noscript></div></div></div></div></section>
+<body>{header('tools')}<main id="main"><section class="page-hero tool-page-hero"><div class="container"><div class="breadcrumbs"><a href="/">الرئيسية</a><span>/</span><a href="/tools">الأدوات</a><span>/</span><span>{escape(tool['name'])}</span></div><div class="{hero_grid_class}">{hero_copy_markup}<div class="tool-panel"><h2>{escape(tool['name'])}</h2><p class="tool-instruction">{escape(tool.get('usageHint', 'أدخل البيانات المطلوبة ثم راجع النتيجة.'))}</p><div class="tool-app" data-tool="{escape(tool['slug'])}"{settings_attr}><noscript>تحتاج هذه الأداة إلى تفعيل JavaScript لعرض الحقول والنتيجة التفاعلية.</noscript></div></div>{summary_after_panel}</div></div></div></section>
 <section class="section"><article class="container article-copy"><h2>حول {escape(tool['name'])}</h2>{paragraph_markup(tool.get('intro', ''))}{guide_markup(tool)}{page_note_markup}{source_markup}<h2>أسئلة شائعة</h2><div class="faq-list">{faqs}</div></article></section>
 <section class="section related-section"><div class="container"><div class="section-head"><div><div class="section-kicker">قد تحتاج أيضًا</div><h2>أدوات مرتبطة</h2></div></div><div class="tool-grid">{related_html}</div></div></section></main>{footer()}{module_markup}<script src="/assets/js/tool-app.js?v={ASSET_VERSION}" defer></script></body></html>'''
 
@@ -275,9 +414,10 @@ def category_page(category, tools):
 
 
 def write_site(data):
-    tools = data['tools']
+    reference = saudi_today()
+    tools = [prepare_tool(tool, reference) for tool in data['tools']]
     category_data = data.get('categories', [])
-    generated_images = generate_og_images(data, ROOT)
+    generated_images = generate_og_images({**data, 'tools': tools}, ROOT)
     previous = previous_lastmods()
     (ROOT / 'categories').mkdir(exist_ok=True)
     (ROOT / 'index.html').write_text(index_page(tools, category_data), encoding='utf-8')
