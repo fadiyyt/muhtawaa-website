@@ -11,7 +11,7 @@ from generate_og_images import generate_og_images
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / 'data' / 'tools.json'
-ASSET_VERSION = '20261214-1'
+ASSET_VERSION = '20261214-2'
 SITE_URL = 'https://muhtawaa.com'
 
 
@@ -235,12 +235,18 @@ def tool_page(tool, tools):
 <section class="section related-section"><div class="container"><div class="section-head"><div><div class="section-kicker">قد تحتاج أيضًا</div><h2>أدوات مرتبطة</h2></div></div><div class="tool-grid">{related_html}</div></div></section></main>{footer()}{module_markup}<script src="/assets/js/tool-app.js?v={ASSET_VERSION}" defer></script></body></html>'''
 
 
-def index_page(tools):
+def index_page(tools, categories):
     featured = ''.join(card(tool) for tool in tools[:6])
     quick = ''.join(f'<a class="quick-tool" href="/tools/{escape(tool["slug"])}"><span class="tool-icon" aria-hidden="true">{escape(tool["icon"])}</span><span>{escape(tool["name"])}</span></a>' for tool in tools[:4])
+    category_links = ''.join(
+        f'<a href="/categories/{escape(category["slug"])}" aria-label="{escape(category["name"])}: {count} أداة">{escape(category["name"])}<span aria-hidden="true">{count}</span></a>'
+        for category in categories
+        if (count := sum(tool['category'] == category['slug'] for tool in tools))
+    )
+    overview = f'<div class="home-overview"><div class="home-tool-count"><strong>{len(tools)}</strong><span>أداة متاحة</span></div><div><span class="home-category-title">تصفح حسب التصنيف</span><nav class="category-shortcuts home-category-shortcuts" aria-label="تصنيفات الأدوات">{category_links}</nav></div></div>'
     website = {'@context': 'https://schema.org', '@type': 'WebSite', '@id': f'{SITE_URL}/#website', 'name': 'محتوى أدوات', 'url': f'{SITE_URL}/', 'inLanguage': 'ar', 'potentialAction': {'@type': 'SearchAction', 'target': f'{SITE_URL}/tools?q={{search_term_string}}', 'query-input': 'required name=search_term_string'}}
-    return f'''{head('أدوات وحاسبات عربية مجانية: عمر، تاريخ هجري، ضريبة، صور', 'استخدم أدوات عربية مجانية لحساب العمر والتاريخ الهجري والضريبة والنسب، مع أدوات عملية للنصوص والصور والمستندات.', '/', jsonld(website), '/assets/images/og/site.png', 'أدوات وحاسبات عربية مجانية من محتوى أدوات')}
-<body>{header('home')}<main id="main"><section class="hero"><div class="container hero-grid"><div><span class="eyebrow">أدوات عملية باللغة العربية</span><h1>أنجز مهمتك، <strong>بدون تعقيد.</strong></h1><p>مجموعة أدوات مجانية وسريعة للتاريخ والنصوص والصور والمستندات. اختر الأداة، استخدمها مباشرة، واحتفظ بنتيجتك.</p><div class="hero-actions"><a class="button-primary" href="/tools">تصفح كل الأدوات</a><a class="button-secondary" href="#how-it-works">كيف تعمل؟</a></div></div><div class="hero-card"><div class="hero-card-label"><span><span class="live-dot"></span>متاح الآن</span><span>مجاني دائمًا</span></div><div class="search-box"><span aria-hidden="true">⌕</span><input id="home-search" type="search" placeholder="ابحث عن أداة..." aria-label="ابحث عن أداة"></div><div class="quick-tools" id="quick-tools">{quick}</div><p class="result-muted">ملفاتك ونصوصك تبقى في جهازك في الأدوات التي تدعم المعالجة المحلية.</p></div></div></section>
+    return f'''{head('أدوات وحاسبات عربية مجانية: عمر، تاريخ هجري، ضريبة، صور', 'تصفح حاسبات للتاريخ والنسب والضريبة، وأدوات عربية للنصوص والصور والمستندات وتحويل الوحدات.', '/', jsonld(website), '/assets/images/og/site.png', 'أدوات وحاسبات عربية مجانية من محتوى أدوات')}
+<body>{header('home')}<main id="main"><section class="hero"><div class="container hero-grid"><div><span class="eyebrow">أدوات عملية باللغة العربية</span>{overview}<h1>أنجز مهمتك، <strong>بدون تعقيد.</strong></h1><p>تجد هنا حاسبات للتاريخ والنسب والضريبة، وأدوات للنصوص والصور والمستندات وتحويل الوحدات. اختر الأداة المناسبة واستخدمها مباشرة.</p><div class="hero-actions"><a class="button-primary" href="/tools">تصفح كل الأدوات</a><a class="button-secondary" href="#how-it-works">كيف تعمل؟</a></div></div><div class="hero-card"><div class="hero-card-label"><span><span class="live-dot"></span>متاح الآن</span><span>مجاني دائمًا</span></div><div class="search-box"><span aria-hidden="true">⌕</span><input id="home-search" type="search" placeholder="ابحث عن أداة..." aria-label="ابحث عن أداة"></div><div class="quick-tools" id="quick-tools">{quick}</div><p class="result-muted">ملفاتك ونصوصك تبقى في جهازك في الأدوات التي تدعم المعالجة المحلية.</p></div></div></section>
 <section class="section"><div class="container"><div class="section-head"><div><div class="section-kicker">ابدأ من هنا</div><h2>الأدوات الأكثر استخدامًا</h2></div><a class="button-secondary" href="/tools">عرض الكل ←</a></div><div class="tool-grid">{featured}</div></div></section>
 <section class="section"><div class="container"><div class="section-head"><div><div class="section-kicker">لماذا محتوى أدوات؟</div><h2>أدوات عربية تفهم سياقك</h2></div><p class="section-intro">لسنا مجرد حاسبات عامة؛ نكتب الشرح والأمثلة بما يناسب المستخدم العربي، ونوضح أين تبقى بياناتك داخل جهازك.</p></div><div class="value-grid"><div class="value-card"><div class="value-icon" aria-hidden="true">ع</div><h3>العربية أولًا</h3><p>واجهات ورسائل وأمثلة عربية واضحة، مع اهتمام باتجاه النص والأرقام وسهولة القراءة من اليمين إلى اليسار.</p></div><div class="value-card"><div class="value-icon" aria-hidden="true">﷼</div><h3>أمثلة من واقعنا</h3><p>في الأدوات المالية نستخدم أمثلة بالريال السعودي ونشرح الفرق بين السعر قبل الضريبة وبعدها بدل الاكتفاء بالنتيجة.</p></div><div class="value-card"><div class="value-icon" aria-hidden="true">⌁</div><h3>خصوصية مفهومة</h3><p>نعرض بوضوح ما تتم معالجته محليًا داخل المتصفح، وما يحتاج مكتبة خارجية، بدل وعود عامة غير قابلة للتحقق.</p></div><div class="value-card"><div class="value-icon" aria-hidden="true">▣</div><h3>مصمم للهاتف</h3><p>حقول كبيرة، خطوات قليلة، ونتائج قابلة للنسخ أو التنزيل من شاشة الجوال دون تعقيد.</p></div></div></div></section>
 <section class="section" id="how-it-works" style="background:#f1f7f5"><div class="container"><div class="section-head"><div><div class="section-kicker">بسيطة من البداية</div><h2>ثلاث خطوات وتنتهي</h2></div><p class="section-intro">لا حسابات ولا إعدادات طويلة. صممنا الأدوات لتصل إلى النتيجة بأقل عدد من النقرات.</p></div><div class="steps"><div class="step"><div class="step-number">01</div><h3>اختر الأداة</h3><p>ابحث باسم المهمة أو تصفح التصنيفات للوصول إلى الأداة المناسبة.</p></div><div class="step"><div class="step-number">02</div><h3>أدخل بياناتك</h3><p>استخدم نموذجًا واضحًا ومباشرًا مع رسائل عربية عند وجود أي خطأ.</p></div><div class="step"><div class="step-number">03</div><h3>خذ النتيجة</h3><p>انسخ النتيجة أو نزّل الملف أو اطبعه حسب نوع الأداة.</p></div></div></div></section>
@@ -274,7 +280,7 @@ def write_site(data):
     generated_images = generate_og_images(data, ROOT)
     previous = previous_lastmods()
     (ROOT / 'categories').mkdir(exist_ok=True)
-    (ROOT / 'index.html').write_text(index_page(tools), encoding='utf-8')
+    (ROOT / 'index.html').write_text(index_page(tools, category_data), encoding='utf-8')
     (ROOT / 'tools.html').write_text(catalog_page(tools, category_data), encoding='utf-8')
     for tool in tools:
         (ROOT / 'tools' / f"{tool['slug']}.html").write_text(tool_page(tool, tools), encoding='utf-8')
