@@ -11,8 +11,10 @@
     'date-offset-calculator':{title:'إضافة أو طرح أيام من تاريخ',hint:'الحساب بأيام ميلادية تقويمية متتابعة، ولا يستثني نهايات الأسبوع أو الإجازات.',fields:[{id:'date',label:'التاريخ الميلادي',type:'date'},{id:'days',label:'عدد الأيام الصحيحة',type:'number',min:0,step:1,value:0},{id:'operation',label:'العملية',type:'select',options:[['add','إضافة أيام'],['subtract','طرح أيام']]}]},
     'business-days-calculator':{title:'حاسبة أيام العمل بين تاريخين',hint:'العدّ شامل ليومي البداية والنهاية. لا تخصم الأداة الإجازات الرسمية أو أيامًا أخرى غير العطلة المختارة.',fields:[{id:'start',label:'تاريخ البداية',type:'date'},{id:'end',label:'تاريخ النهاية',type:'date'},{id:'weekend',label:'يومي عطلة نهاية الأسبوع',type:'select',value:'fri-sat',options:[['fri-sat','الجمعة والسبت'],['sat-sun','السبت والأحد']]}]},
     'iso-week-calculator':{title:'رقم الأسبوع وفق ISO 8601',hint:'يبدأ أسبوع ISO يوم الاثنين؛ الأسبوع الأول هو الأسبوع الذي يحتوي 4 يناير، وقد تختلف سنة الأسبوع عن سنة التاريخ.',fields:[{id:'date',label:'التاريخ الميلادي',type:'date'}]},
-    'date-countdown':{title:'العد التنازلي إلى تاريخ',hint:'إن تركت تاريخ المقارنة فارغًا، تستخدم الأداة التاريخ المحلي على جهازك. الحساب بالأيام المدنية ولا يقيس الساعات.',fields:[{id:'target',label:'التاريخ المستهدف',type:'date'},{id:'reference',label:'تاريخ المقارنة (اختياري)',type:'date',required:false}]},
-    'hijri-days-difference':{title:'فرق الأيام بين تاريخين هجريين',hint:'يعتمد على جدول أم القرى المحلي من 1 محرم 1356 إلى 30 ذو الحجة 1500 هـ؛ كل تاريخ غير موجود أو خارج الحدود مرفوض.',fields:[{id:'day1',label:'اليوم الهجري الأول',type:'number',min:1,max:30,step:1},{id:'month1',label:'الشهر الهجري الأول',type:'select',options:HIJRI_MONTHS.map((n,i)=>[String(i+1),n])},{id:'year1',label:'السنة الهجرية الأولى (1356–1500)',type:'number',min:1356,max:1500,step:1},{id:'day2',label:'اليوم الهجري الثاني',type:'number',min:1,max:30,step:1},{id:'month2',label:'الشهر الهجري الثاني',type:'select',options:HIJRI_MONTHS.map((n,i)=>[String(i+1),n])},{id:'year2',label:'السنة الهجرية الثانية (1356–1500)',type:'number',min:1356,max:1500,step:1}]}
+    'date-countdown':{title:'العد التنازلي إلى تاريخ',hint:'إن تركت تاريخ المقارنة فارغًا، تستخدم الأداة التاريخ المحلي على جهازك. الحساب بأيام مدنية ولا يقيس الساعات.',fields:[{id:'target',label:'التاريخ المستهدف',type:'date'},{id:'reference',label:'تاريخ المقارنة (اختياري)',type:'date',required:false}]},
+    'hijri-days-difference':{title:'فرق الأيام بين تاريخين هجريين',hint:'يعتمد على جدول أم القرى المحلي من 1 محرم 1356 إلى 30 ذو الحجة 1500 هـ؛ كل تاريخ غير موجود أو خارج الحدود مرفوض.',fields:[{id:'day1',label:'اليوم الهجري الأول',type:'number',min:1,max:30,step:1},{id:'month1',label:'الشهر الهجري الأول',type:'select',options:HIJRI_MONTHS.map((n,i)=>[String(i+1),n])},{id:'year1',label:'السنة الهجرية الأولى (1356–1500)',type:'number',min:1356,max:1500,step:1},{id:'day2',label:'اليوم الهجري الثاني',type:'number',min:1,max:30,step:1},{id:'month2',label:'الشهر الهجري الثاني',type:'select',options:HIJRI_MONTHS.map((n,i)=>[String(i+1),n])},{id:'year2',label:'السنة الهجرية الثانية (1356–1500)',type:'number',min:1356,max:1500,step:1}]},
+    'ramadan-countdown':{title:'كم باقي على رمضان؟',hint:'التاريخ المتوقع حسب جدول أم القرى المحلي. دخول الشهر يعلنه المختصون بعد تحري الهلال.',fields:[]},
+    'eid-dates':{title:'موعد عيد الفطر والأضحى',hint:'المواعيد المتوقعة حسب جدول أم القرى المحلي، وليست إعلانًا رسميًا بثبوت الهلال.',fields:[]}
   };
   function parseDate(value){
     const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(String(value||''));if(!m)return null;
@@ -65,6 +67,26 @@
   }
   function gregorianForIndex(index,data){return iso(new Date(data.start.getTime()+index*DAY));}
   function hijriLabel(day,month,year){return `${day} ${HIJRI_MONTHS[month-1]} ${year} هـ`;}
+  function hijriForGregorian(value,data){
+    const date=parseDate(value);if(!date)throw new Error('أدخل تاريخ مقارنة ميلاديًا صالحًا.');
+    if(!data||!data.payload||!Array.isArray(data.payload.hijriDateByGregorianDay))throw new Error('تعذر قراءة جدول أم القرى المحلي.');
+    const index=Math.round((date.getTime()-data.start.getTime())/DAY),codes=data.payload.hijriDateByGregorianDay;
+    if(index<0||index>=codes.length)throw new Error('تاريخ المقارنة خارج نطاق جدول أم القرى: 1356-01-01 إلى 1500-12-30 هـ.');
+    const code=codes[index];return {day:code%100,month:Math.floor(code/100)%100,year:Math.floor(code/10000)};
+  }
+  function nextHijriOccurrence(month,day,referenceValue,data){
+    const reference=parseDate(referenceValue);if(!reference)throw new Error('أدخل تاريخ مقارنة ميلاديًا صالحًا.');
+    const current=hijriForGregorian(referenceValue,data),referenceIso=iso(reference);
+    for(let year=current.year;year<=1500;year++){
+      const index=hijriDateIndex(day,month,year,data);if(index===null)continue;
+      const target=gregorianForIndex(index,data);if(target<referenceIso)continue;
+      const remaining=countdown(target,referenceIso);
+      return {date:target,hijri:{day,month,year},hijriLabel:hijriLabel(day,month,year),daysRemaining:remaining.days,reference:referenceIso};
+    }
+    throw new Error('الموعد التالي خارج نطاق جدول أم القرى: 1356-01-01 إلى 1500-12-30 هـ.');
+  }
+  function ramadanCountdown(referenceValue,data){return nextHijriOccurrence(9,1,referenceValue,data);}
+  function eidDates(referenceValue,data){return {fitr:nextHijriOccurrence(10,1,referenceValue,data),adha:nextHijriOccurrence(12,10,referenceValue,data)};}
   function hijriDifference(input,data){
     if(!data)throw new Error('تعذر قراءة جدول أم القرى المحلي.');
     const day1=Number(input.day1),month1=Number(input.month1),year1=Number(input.year1),day2=Number(input.day2),month2=Number(input.month2),year2=Number(input.year2);
@@ -79,6 +101,8 @@
     if(slug==='iso-week-calculator'){const x=isoWeek(input.date);return {'رقم الأسبوع ISO':String(x.week),'سنة الأسبوع ISO':String(x.weekYear),'بداية الأسبوع (الاثنين)':x.monday,'نهاية الأسبوع (الأحد)':x.sunday};}
     if(slug==='date-countdown'){const x=countdown(input.target,input.reference);return {'الحالة':x.state,'عدد الأيام':String(x.days),'الفرق الموقّع':String(x.signed),'تاريخ المقارنة':x.reference,'التاريخ المستهدف':x.target};}
     if(slug==='hijri-days-difference')return hijriDifference(input,data);
+    if(slug==='ramadan-countdown'){const x=ramadanCountdown(input.reference||localToday(),data);return {'بداية رمضان المتوقعة':x.hijriLabel,'التاريخ الميلادي المتوقع':x.date,'الأيام المتبقية':String(x.daysRemaining),'تاريخ المقارنة':x.reference};}
+    if(slug==='eid-dates'){const x=eidDates(input.reference||localToday(),data);return {'عيد الفطر — هجري':x.fitr.hijriLabel,'عيد الفطر — ميلادي متوقع':x.fitr.date,'الأيام حتى عيد الفطر':String(x.fitr.daysRemaining),'عيد الأضحى — هجري':x.adha.hijriLabel,'عيد الأضحى — ميلادي متوقع':x.adha.date,'الأيام حتى عيد الأضحى':String(x.adha.daysRemaining),'تاريخ المقارنة':x.fitr.reference};}
     throw new Error('أداة التاريخ غير معروفة.');
   }
   function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[c]));}
@@ -92,11 +116,29 @@
     form.addEventListener('submit',async event=>{event.preventDefault();try{const input=Object.fromEntries(new FormData(form).entries());const data=config.hijri?await loadHijriData():null;const result=calculate(rootElement.dataset.tool,input,data);box.innerHTML=`<h3>نتيجة حساب الأيام</h3><dl>${Object.entries(result).map(([k,v])=>`<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>`;box.classList.add('visible');box.classList.remove('error-message');}catch(error){box.textContent=error.message||'تعذر حساب التاريخ.';box.classList.add('visible','error-message');}});
     form.addEventListener('reset',()=>{box.replaceChildren();box.classList.remove('visible','error-message');});
   }
+  function formatGregorian(value){const date=parseDate(value);return new Intl.DateTimeFormat('ar-SA-u-ca-gregory',{day:'numeric',month:'long',year:'numeric',timeZone:'UTC'}).format(date);}
+  function remainingLabel(days){return Number(days)===0?'المناسبة اليوم':`بعد ${Number(days).toLocaleString('ar-SA')} يومًا`;}
+  function renderEventForm(rootElement,config,slug){
+    rootElement.innerHTML=`<form class="tool-form"><div class="form-grid"><div class="form-field"><label for="event-reference-date">تاريخ المقارنة</label><input id="event-reference-date" name="reference" type="date" value="${localToday()}" required></div></div><p class="tool-note">${esc(config.hint)}</p><div class="action-row"><button class="button-primary" type="submit">احسب الموعد</button><button class="button-quiet" type="button">استخدم تاريخ اليوم</button></div><div class="result-box visible" aria-live="polite">جارٍ إعداد النتيجة…</div></form>`;
+    const form=rootElement.querySelector('form'),dateInput=form.querySelector('input[name="reference"]'),box=form.querySelector('.result-box'),todayButton=form.querySelector('button[type="button"]');
+    async function update(){
+      box.textContent='جارٍ حساب الموعد حسب أم القرى…';box.classList.remove('error-message');
+      try{
+        const data=await loadHijriData(),reference=dateInput.value||localToday();
+        const events=slug==='ramadan-countdown'?[{title:'بداية رمضان المتوقعة',event:ramadanCountdown(reference,data)}]:[{title:'عيد الفطر المتوقع',event:eidDates(reference,data).fitr},{title:'عيد الأضحى المتوقع',event:eidDates(reference,data).adha}];
+        box.innerHTML=`<h3>الموعد حسب أم القرى</h3>${events.map(({title,event})=>`<section class="formula-card"><h3>${esc(title)}</h3><dl><div><dt>التاريخ الهجري</dt><dd>${esc(event.hijriLabel)}</dd></div><div><dt>التاريخ الميلادي المتوقع</dt><dd>${esc(formatGregorian(event.date))} (${esc(event.date)})</dd></div><div><dt>الأيام المتبقية</dt><dd>${esc(remainingLabel(event.daysRemaining))}</dd></div></dl></section>`).join('')}<p class="tool-note">التاريخ تقويمي متوقع. إعلان دخول الشهر والعيد يعود إلى الجهات المختصة.</p>`;
+        box.classList.add('visible');
+      }catch(error){box.textContent=error.message||'تعذر حساب الموعد.';box.classList.add('visible','error-message');}
+    }
+    form.addEventListener('submit',event=>{event.preventDefault();update();});
+    todayButton.addEventListener('click',()=>{dateInput.value=localToday();update();});
+    update();
+  }
   let hijriPromise;
   function loadHijriData(){
     if(!hijriPromise)hijriPromise=fetch(HIJRI_DATA).then(response=>{if(!response.ok)throw new Error('تعذر تحميل جدول أم القرى المحلي.');return response.json();}).then(buildHijriIndex).catch(error=>{hijriPromise=null;throw error;});
     return hijriPromise;
   }
-  function mount(rootElement){const config=tools[rootElement.dataset.tool];if(!config)return;config.hijri=rootElement.dataset.tool==='hijri-days-difference';renderForm(rootElement,config);}
-  return {tools,calculate,parseDate,addDays,businessDays,isoWeek,countdown,buildHijriIndex,hijriDateIndex,hijriDifference,loadHijriData,mount};
+  function mount(rootElement){const slug=rootElement.dataset.tool,config=tools[slug];if(!config)return;if(slug==='ramadan-countdown'||slug==='eid-dates'){renderEventForm(rootElement,config,slug);return;}config.hijri=slug==='hijri-days-difference';renderForm(rootElement,config);}
+  return {tools,calculate,parseDate,addDays,businessDays,isoWeek,countdown,buildHijriIndex,hijriDateIndex,hijriForGregorian,nextHijriOccurrence,ramadanCountdown,eidDates,hijriDifference,loadHijriData,mount};
 });

@@ -291,6 +291,14 @@
     {
       "path": "/tools/video-to-mp3",
       "title": "تحويل الفيديو إلى MP3"
+    },
+    {
+      "path": "/tools/ramadan-countdown",
+      "title": "كم باقي على رمضان؟"
+    },
+    {
+      "path": "/tools/eid-dates",
+      "title": "موعد عيد الفطر والأضحى"
     }
   ]
 }
