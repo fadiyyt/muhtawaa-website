@@ -260,3 +260,25 @@ details p { margin-bottom: 0; color: var(--ink-soft); font-size: .9rem; }
 .category-shortcuts { display: flex; flex-wrap: wrap; gap: 8px; margin: -8px 0 22px; }
 .category-shortcuts a { padding: 7px 12px; border: 1px solid var(--line); border-radius: 999px; color: var(--brand-dark); background: var(--surface); font-size: .86rem; }
 .category-shortcuts a:hover { border-color: var(--brand); background: var(--surface-soft); }
+
+.event-answer { margin: 14px 0 18px; padding: 16px; border: 1px solid rgba(24,166,115,.28); border-radius: 16px; background: linear-gradient(135deg, #f0faf5, #fff); }
+.event-answer-kicker { margin: 0 0 10px; color: var(--brand-dark); font-size: .82rem; font-weight: 800; }
+.event-answer-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(125px, 1fr)); gap: 9px; }
+.event-answer-item { min-width: 0; padding: 11px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+.event-answer-item h2 { margin: 0 0 5px; font-size: .9rem; line-height: 1.45; }
+.event-answer-date, .event-answer-hijri, .event-answer-countdown { margin: 0; }
+.event-answer-date { color: var(--ink); font-size: .94rem; font-weight: 800; line-height: 1.55; }
+.event-answer-hijri { color: var(--ink-soft); font-size: .78rem; }
+.event-answer-countdown { margin-top: 5px; color: var(--brand-dark); font-size: .85rem; font-weight: 800; }
+.event-answer-observation { margin: 10px 0 0; color: var(--ink-soft); font-size: .8rem; line-height: 1.6; }
+.event-answer-observation strong { color: var(--ink); }
+.event-answer-caveat { margin: 10px 0 0; color: var(--muted); font-size: .76rem; line-height: 1.5; }
+.event-answer-links { display: flex; flex-wrap: wrap; gap: 7px 14px; margin-top: 10px; font-size: .8rem; font-weight: 700; }
+.event-answer-links a { color: var(--brand-dark); text-decoration: underline; text-underline-offset: 3px; }
+.event-status:empty { display: none; }
+.tool-hero-grid.event-tool-hero-grid { grid-template-columns: minmax(0, 1fr); }
+.event-tool-hero-grid .tool-panel { max-width: 760px; }
+@media (max-width: 620px) {
+  .event-answer { padding: 13px; }
+  .event-answer-grid { grid-template-columns: 1fr; }
+}

@@ -8,6 +8,7 @@ import re
 import struct
 import sys
 import xml.etree.ElementTree as ET
+from build_pages import format_arabic_date, prepare_tool, saudi_today
 
 ROOT = Path(__file__).resolve().parents[1]
 build_source = (ROOT / 'scripts/build_pages.py').read_text(encoding='utf-8')
@@ -236,7 +237,8 @@ for tool in tools:
     source = path.read_text(encoding='utf-8')
     parser = PageParser()
     parser.feed(source)
-    if parser.h1 and parser.h1[0] != tool.get('searchQuestion'):
+    prepared_tool = prepare_tool(tool, saudi_today())
+    if parser.h1 and parser.h1[0] != prepared_tool.get('searchQuestion'):
         fail(f'H1 does not match searchQuestion in {tool["slug"]}')
     if source.find('class="tool-app"') < 0 or source.find('class="tool-app"') > source.find('<article'):
         fail(f'Tool interface is not before the article in {tool["slug"]}')
@@ -253,6 +255,27 @@ for tool in tools:
     related_html = source.split('class="related-section"', 1)[-1]
     if related_html.count('class="tool-card"') != len(tool.get('relatedTools', [])):
         fail(f'Related tool cards do not match registry in {tool["slug"]}')
+    if tool['slug'] in {'ramadan-countdown', 'eid-dates'}:
+        answer_html = source.find('class="event-answer"')
+        app_html = source.find('class="tool-app"')
+        if answer_html < 0 or app_html < 0 or answer_html > app_html:
+            fail(f'Static event answer must appear before the interactive tool in {tool["slug"]}')
+        context = prepared_tool.get('_eventAnswer', {})
+        for event in context.get('events', []):
+            expected_date = format_arabic_date(event['date'])
+            if event['date'].isoformat() not in source or expected_date not in source:
+                fail(f'Static event date and weekday are missing in {tool["slug"]}: {event["key"]}')
+            if event.get('daysRemaining') is not None and f'باقي {event["daysRemaining"]} يومًا' not in source:
+                fail(f'Static countdown is missing in {tool["slug"]}: {event["key"]}')
+        if tool['slug'] == 'ramadan-countdown':
+            if '/tools/eid-dates' not in source or '/tools/zakat-calculator' not in source or 'ليلة تحري هلال رمضان' not in source:
+                fail('Ramadan answer must link Eid and zakat tools and mention moon-sighting night')
+        else:
+            if '/tools/ramadan-countdown' not in source or 'يوم عرفة' not in source or 'ليلة تحري هلال شوال' not in source:
+                fail('Eid answer must link the Ramadan tool and show Arafah and moon-sighting night')
+        opposite = 'eid-dates' if tool['slug'] == 'ramadan-countdown' else 'ramadan-countdown'
+        if opposite in tool.get('relatedTools', []):
+            fail(f'Event pages must not reference each other in relatedTools: {tool["slug"]}')
 
 batch4_modules = {
     **{slug: 'converter-family.js' for slug in ('length-converter', 'weight-converter', 'temperature-converter', 'area-converter', 'volume-converter', 'speed-converter', 'pressure-converter', 'energy-converter', 'data-size-converter', 'time-unit-converter')},

@@ -74,6 +74,10 @@
     if(index<0||index>=codes.length)throw new Error('تاريخ المقارنة خارج نطاق جدول أم القرى: 1356-01-01 إلى 1500-12-30 هـ.');
     const code=codes[index];return {day:code%100,month:Math.floor(code/100)%100,year:Math.floor(code/10000)};
   }
+  function hijriOccurrence(day,month,year,data){
+    const index=hijriDateIndex(day,month,year,data);if(index===null)throw new Error('تاريخ المناسبة غير موجود في جدول أم القرى المحلي.');
+    return {date:gregorianForIndex(index,data),hijri:{day,month,year},hijriLabel:hijriLabel(day,month,year)};
+  }
   function nextHijriOccurrence(month,day,referenceValue,data){
     const reference=parseDate(referenceValue);if(!reference)throw new Error('أدخل تاريخ مقارنة ميلاديًا صالحًا.');
     const current=hijriForGregorian(referenceValue,data),referenceIso=iso(reference);
@@ -85,8 +89,14 @@
     }
     throw new Error('الموعد التالي خارج نطاق جدول أم القرى: 1356-01-01 إلى 1500-12-30 هـ.');
   }
-  function ramadanCountdown(referenceValue,data){return nextHijriOccurrence(9,1,referenceValue,data);}
-  function eidDates(referenceValue,data){return {fitr:nextHijriOccurrence(10,1,referenceValue,data),adha:nextHijriOccurrence(12,10,referenceValue,data)};}
+  function ramadanCountdown(referenceValue,data){
+    const event=nextHijriOccurrence(9,1,referenceValue,data);
+    return {...event,sighting:hijriOccurrence(29,8,event.hijri.year,data)};
+  }
+  function eidDates(referenceValue,data){
+    const fitr=nextHijriOccurrence(10,1,referenceValue,data),adha=nextHijriOccurrence(12,10,referenceValue,data);
+    return {fitr,arafah:hijriOccurrence(9,12,adha.hijri.year,data),adha,observations:{shawwal:hijriOccurrence(29,9,fitr.hijri.year,data),dhulHijjah:hijriOccurrence(29,11,adha.hijri.year,data)}};
+  }
   function hijriDifference(input,data){
     if(!data)throw new Error('تعذر قراءة جدول أم القرى المحلي.');
     const day1=Number(input.day1),month1=Number(input.month1),year1=Number(input.year1),day2=Number(input.day2),month2=Number(input.month2),year2=Number(input.year2);
@@ -101,8 +111,8 @@
     if(slug==='iso-week-calculator'){const x=isoWeek(input.date);return {'رقم الأسبوع ISO':String(x.week),'سنة الأسبوع ISO':String(x.weekYear),'بداية الأسبوع (الاثنين)':x.monday,'نهاية الأسبوع (الأحد)':x.sunday};}
     if(slug==='date-countdown'){const x=countdown(input.target,input.reference);return {'الحالة':x.state,'عدد الأيام':String(x.days),'الفرق الموقّع':String(x.signed),'تاريخ المقارنة':x.reference,'التاريخ المستهدف':x.target};}
     if(slug==='hijri-days-difference')return hijriDifference(input,data);
-    if(slug==='ramadan-countdown'){const x=ramadanCountdown(input.reference||localToday(),data);return {'بداية رمضان المتوقعة':x.hijriLabel,'التاريخ الميلادي المتوقع':x.date,'الأيام المتبقية':String(x.daysRemaining),'تاريخ المقارنة':x.reference};}
-    if(slug==='eid-dates'){const x=eidDates(input.reference||localToday(),data);return {'عيد الفطر — هجري':x.fitr.hijriLabel,'عيد الفطر — ميلادي متوقع':x.fitr.date,'الأيام حتى عيد الفطر':String(x.fitr.daysRemaining),'عيد الأضحى — هجري':x.adha.hijriLabel,'عيد الأضحى — ميلادي متوقع':x.adha.date,'الأيام حتى عيد الأضحى':String(x.adha.daysRemaining),'تاريخ المقارنة':x.fitr.reference};}
+    if(slug==='ramadan-countdown'){const x=ramadanCountdown(input.reference||localToday(),data);return {'بداية رمضان المتوقعة':x.hijriLabel,'التاريخ الميلادي المتوقع':x.date,'الأيام المتبقية':String(x.daysRemaining),'ليلة تحري هلال رمضان':x.sighting.date,'تاريخ المقارنة':x.reference};}
+    if(slug==='eid-dates'){const x=eidDates(input.reference||localToday(),data);return {'عيد الفطر — هجري':x.fitr.hijriLabel,'عيد الفطر — ميلادي متوقع':x.fitr.date,'الأيام حتى عيد الفطر':String(x.fitr.daysRemaining),'يوم عرفة — هجري':x.arafah.hijriLabel,'يوم عرفة — ميلادي متوقع':x.arafah.date,'عيد الأضحى — هجري':x.adha.hijriLabel,'عيد الأضحى — ميلادي متوقع':x.adha.date,'الأيام حتى عيد الأضحى':String(x.adha.daysRemaining),'ليلة تحري هلال شوال':x.observations.shawwal.date,'ليلة تحري هلال ذي الحجة':x.observations.dhulHijjah.date,'تاريخ المقارنة':x.fitr.reference};}
     throw new Error('أداة التاريخ غير معروفة.');
   }
   function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[c]));}
@@ -116,21 +126,38 @@
     form.addEventListener('submit',async event=>{event.preventDefault();try{const input=Object.fromEntries(new FormData(form).entries());const data=config.hijri?await loadHijriData():null;const result=calculate(rootElement.dataset.tool,input,data);box.innerHTML=`<h3>نتيجة حساب الأيام</h3><dl>${Object.entries(result).map(([k,v])=>`<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>`;box.classList.add('visible');box.classList.remove('error-message');}catch(error){box.textContent=error.message||'تعذر حساب التاريخ.';box.classList.add('visible','error-message');}});
     form.addEventListener('reset',()=>{box.replaceChildren();box.classList.remove('visible','error-message');});
   }
-  function formatGregorian(value){const date=parseDate(value);return new Intl.DateTimeFormat('ar-SA-u-ca-gregory',{day:'numeric',month:'long',year:'numeric',timeZone:'UTC'}).format(date);}
-  function remainingLabel(days){return Number(days)===0?'المناسبة اليوم':`بعد ${Number(days).toLocaleString('ar-SA')} يومًا`;}
+  function formatGregorian(value){const date=parseDate(value);return new Intl.DateTimeFormat('ar-SA-u-ca-gregory',{weekday:'long',day:'numeric',month:'long',year:'numeric',timeZone:'UTC'}).format(date);}
+  function remainingLabel(days){return Number(days)===0?'المناسبة اليوم':`باقي ${Number(days).toLocaleString('ar-SA')} يومًا`;}
+  function updateStaticEventAnswer(rootElement,events,observations){
+    const answer=rootElement.closest('.tool-hero-grid')?.querySelector('.event-answer');
+    if(!answer)throw new Error('تعذر العثور على الإجابة الثابتة في الصفحة.');
+    for(const {key,event} of events){
+      const date=answer.querySelector(`[data-event-date="${key}"]`),hijri=answer.querySelector(`[data-event-hijri="${key}"]`),count=answer.querySelector(`[data-event-countdown="${key}"]`);
+      if(date){date.dateTime=event.date;date.textContent=formatGregorian(event.date);}
+      if(hijri)hijri.textContent=event.hijriLabel;
+      if(count&&event.daysRemaining!==undefined)count.textContent=remainingLabel(event.daysRemaining);
+    }
+    for(const [key,event] of Object.entries(observations)){
+      const note=answer.querySelector(`[data-observation="${key}"] [data-observation-date]`);
+      if(note)note.textContent=`مساء ${formatGregorian(event.date)} (${event.hijriLabel})`;
+    }
+  }
   function renderEventForm(rootElement,config,slug){
-    rootElement.innerHTML=`<form class="tool-form"><div class="form-grid"><div class="form-field"><label for="event-reference-date">تاريخ المقارنة</label><input id="event-reference-date" name="reference" type="date" value="${localToday()}" required></div></div><p class="tool-note">${esc(config.hint)}</p><div class="action-row"><button class="button-primary" type="submit">احسب الموعد</button><button class="button-quiet" type="button">استخدم تاريخ اليوم</button></div><div class="result-box visible" aria-live="polite">جارٍ إعداد النتيجة…</div></form>`;
-    const form=rootElement.querySelector('form'),dateInput=form.querySelector('input[name="reference"]'),box=form.querySelector('.result-box'),todayButton=form.querySelector('button[type="button"]');
+    rootElement.innerHTML=`<form class="tool-form"><div class="form-field"><label for="event-reference-date">تاريخ المقارنة</label><input id="event-reference-date" name="reference" type="date" value="${localToday()}" required></div><p class="tool-note">${esc(config.hint)}</p><div class="action-row"><button class="button-quiet" type="button">استخدم تاريخ اليوم</button></div><p class="event-status tool-note" aria-live="polite"></p></form>`;
+    const form=rootElement.querySelector('form'),dateInput=form.querySelector('input[name="reference"]'),status=rootElement.querySelector('.event-status'),todayButton=form.querySelector('button[type="button"]');
+    let updateId=0;
     async function update(){
-      box.textContent='جارٍ حساب الموعد حسب أم القرى…';box.classList.remove('error-message');
+      const currentUpdate=++updateId;status.textContent='';status.classList.remove('error-message');
       try{
         const data=await loadHijriData(),reference=dateInput.value||localToday();
-        const events=slug==='ramadan-countdown'?[{title:'بداية رمضان المتوقعة',event:ramadanCountdown(reference,data)}]:[{title:'عيد الفطر المتوقع',event:eidDates(reference,data).fitr},{title:'عيد الأضحى المتوقع',event:eidDates(reference,data).adha}];
-        box.innerHTML=`<h3>الموعد حسب أم القرى</h3>${events.map(({title,event})=>`<section class="formula-card"><h3>${esc(title)}</h3><dl><div><dt>التاريخ الهجري</dt><dd>${esc(event.hijriLabel)}</dd></div><div><dt>التاريخ الميلادي المتوقع</dt><dd>${esc(formatGregorian(event.date))} (${esc(event.date)})</dd></div><div><dt>الأيام المتبقية</dt><dd>${esc(remainingLabel(event.daysRemaining))}</dd></div></dl></section>`).join('')}<p class="tool-note">التاريخ تقويمي متوقع. إعلان دخول الشهر والعيد يعود إلى الجهات المختصة.</p>`;
-        box.classList.add('visible');
-      }catch(error){box.textContent=error.message||'تعذر حساب الموعد.';box.classList.add('visible','error-message');}
+        const result=slug==='ramadan-countdown'?ramadanCountdown(reference,data):eidDates(reference,data);
+        const events=slug==='ramadan-countdown'?[{key:'ramadan',event:result}]:[{key:'fitr',event:result.fitr},{key:'arafah',event:result.arafah},{key:'adha',event:result.adha}];
+        const observations=slug==='ramadan-countdown'?{ramadan:result.sighting}:{shawwal:result.observations.shawwal,'dhul-hijjah':result.observations.dhulHijjah};
+        if(currentUpdate===updateId)updateStaticEventAnswer(rootElement,events,observations);
+      }catch(error){if(currentUpdate===updateId){status.textContent=error.message||'تعذر تحديث الموعد.';status.classList.add('error-message');}}
     }
-    form.addEventListener('submit',event=>{event.preventDefault();update();});
+    form.addEventListener('submit',event=>event.preventDefault());
+    dateInput.addEventListener('change',update);
     todayButton.addEventListener('click',()=>{dateInput.value=localToday();update();});
     update();
   }
@@ -140,5 +167,5 @@
     return hijriPromise;
   }
   function mount(rootElement){const slug=rootElement.dataset.tool,config=tools[slug];if(!config)return;if(slug==='ramadan-countdown'||slug==='eid-dates'){renderEventForm(rootElement,config,slug);return;}config.hijri=slug==='hijri-days-difference';renderForm(rootElement,config);}
-  return {tools,calculate,parseDate,addDays,businessDays,isoWeek,countdown,buildHijriIndex,hijriDateIndex,hijriForGregorian,nextHijriOccurrence,ramadanCountdown,eidDates,hijriDifference,loadHijriData,mount};
+  return {tools,calculate,parseDate,addDays,businessDays,isoWeek,countdown,buildHijriIndex,hijriDateIndex,hijriForGregorian,nextHijriOccurrence,hijriOccurrence,ramadanCountdown,eidDates,hijriDifference,loadHijriData,mount};
 });

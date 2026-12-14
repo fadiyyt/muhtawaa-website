@@ -62,7 +62,10 @@ for(const slug of Object.keys(api.tools)) assert.ok(api.tools[slug],`${slug} reg
  assert.equal(ramadan.hijriLabel,'1 رمضان 1448 هـ');
  assert.equal(ramadan.date,'2027-02-08');
  assert.equal(ramadan.daysRemaining,56);
+ assert.equal(ramadan.sighting.hijriLabel,'29 شعبان 1448 هـ');
+ assert.equal(ramadan.sighting.date,'2027-02-06');
  assert.equal(api.calculate('ramadan-countdown',{reference},data)['الأيام المتبقية'],'56');
+ assert.equal(api.calculate('ramadan-countdown',{reference},data)['ليلة تحري هلال رمضان'],'2027-02-06');
  assert.equal(api.ramadanCountdown('2027-02-08',data).daysRemaining,0);
  const nextRamadan=api.ramadanCountdown('2027-02-09',data);
  assert.equal(nextRamadan.hijriLabel,'1 رمضان 1449 هـ');
@@ -73,10 +76,17 @@ for(const slug of Object.keys(api.tools)) assert.ok(api.tools[slug],`${slug} reg
  assert.equal(eids.fitr.hijriLabel,'1 شوال 1448 هـ');
  assert.equal(eids.fitr.date,'2027-03-09');
  assert.equal(eids.fitr.daysRemaining,85);
+ assert.equal(eids.observations.shawwal.hijriLabel,'29 رمضان 1448 هـ');
+ assert.equal(eids.observations.shawwal.date,'2027-03-08');
+ assert.equal(eids.observations.dhulHijjah.date,'2027-05-06');
+ assert.equal(eids.arafah.hijriLabel,'9 ذو الحجة 1448 هـ');
+ assert.equal(eids.arafah.date,'2027-05-15');
  assert.equal(eids.adha.hijriLabel,'10 ذو الحجة 1448 هـ');
  assert.equal(eids.adha.date,'2027-05-16');
  assert.equal(eids.adha.daysRemaining,153);
  assert.equal(api.calculate('eid-dates',{reference},data)['الأيام حتى عيد الأضحى'],'153');
+ assert.equal(api.calculate('eid-dates',{reference},data)['يوم عرفة — ميلادي متوقع'],'2027-05-15');
+ assert.equal(api.calculate('eid-dates',{reference},data)['ليلة تحري هلال شوال'],'2027-03-08');
  const eidDay=api.eidDates('2027-03-09',data);
  assert.equal(eidDay.fitr.daysRemaining,0);
  assert.equal(eidDay.adha.daysRemaining,68);
