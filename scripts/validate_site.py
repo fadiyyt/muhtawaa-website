@@ -10,11 +10,18 @@ import sys
 import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[1]
+build_source = (ROOT / 'scripts/build_pages.py').read_text(encoding='utf-8')
+version_match = re.search(r"^ASSET_VERSION = '([^']+)'$", build_source, re.M)
+expected_asset_version = version_match.group(1) if version_match else ''
 errors = []
 
 
 def fail(message):
     errors.append(message)
+
+
+if not expected_asset_version:
+    fail('Could not read ASSET_VERSION from scripts/build_pages.py')
 
 
 class PageParser(HTMLParser):
@@ -65,12 +72,13 @@ if len(slugs) != len(set(slugs)):
     fail('Duplicate tool slugs found')
 if len(category_slugs) != len(set(category_slugs)):
     fail('Duplicate category slugs found')
-if len(tools) != 61:
-    fail(f'Expected 61 tools, found {len(tools)}')
+if len(tools) != 63:
+    fail(f'Expected 63 tools, found {len(tools)}')
 
 required = ('slug', 'name', 'description', 'seoTitle', 'seoDescription', 'category', 'intro', 'summary', 'searchQuestion', 'usageHint', 'methodTitle', 'howWeCalculate', 'howTo', 'examples', 'notes', 'faq', 'relatedTools')
-priority_slugs = {'age-calculator', 'date-difference', 'hijri-converter', 'hijri-calendar', 'zakat-calculator', 'word-counter', 'percentage-calculator', 'vat-calculator', 'end-of-service-calculator', 'pdf-merge', 'pdf-split', 'images-to-pdf', 'pdf-organizer'}
+priority_slugs = {'age-calculator', 'date-difference', 'hijri-converter', 'hijri-calendar', 'zakat-calculator', 'word-counter', 'percentage-calculator', 'vat-calculator', 'end-of-service-calculator', 'pdf-merge', 'pdf-split', 'images-to-pdf', 'pdf-organizer', 'ramadan-countdown', 'eid-dates'}
 new_media_slugs = {'pdf-to-jpg', 'heic-to-jpg', 'pdf-compressor', 'pdf-to-word', 'arabic-ocr', 'video-to-mp3'}
+new_meta_slugs = new_media_slugs | {'ramadan-countdown', 'eid-dates'}
 for tool in tools:
     slug = tool.get('slug', '(unknown)')
     for key in required:
@@ -105,7 +113,7 @@ for tool in tools:
         words = len(text.split())
         if not 320 <= words <= 520:
             fail(f'Priority content length is {words} words in {slug}; target is about 400')
-    if slug in new_media_slugs and not 120 <= len(tool.get('seoDescription', '')) <= 155:
+    if slug in new_meta_slugs and not 120 <= len(tool.get('seoDescription', '')) <= 155:
         fail(f'New tool meta description must be 120–155 characters in {slug}')
     for source in tool.get('sources', []):
         if not source.get('url', '').startswith('https://') or not source.get('title') or not source.get('checkedAt'):
@@ -190,7 +198,6 @@ for path in html_files:
     for key in ('og:image:width', 'og:image:height'):
         if not parser.meta.get(key):
             fail(f'Missing {key} in {path.relative_to(ROOT)}')
-    expected_asset_version = '20261212-1'
     if f'site.css?v={expected_asset_version}' not in source:
         fail(f'Wrong or missing CSS asset version in {path.relative_to(ROOT)}')
     for link in parser.links:
@@ -242,7 +249,7 @@ batch4_modules = {
     **{slug: 'converter-family.js' for slug in ('length-converter', 'weight-converter', 'temperature-converter', 'area-converter', 'volume-converter', 'speed-converter', 'pressure-converter', 'energy-converter', 'data-size-converter', 'time-unit-converter')},
     **{slug: 'math-family.js' for slug in ('percentage-adjustment', 'percent-of-number', 'percentage-difference', 'average-calculator', 'ratio-proportion-calculator', 'gcd-lcm-calculator', 'simple-interest-calculator', 'compound-interest-calculator')},
     **{slug: 'text-family.js' for slug in ('character-counter', 'case-converter', 'arabic-diacritics-remover', 'duplicate-spaces-remover', 'reverse-text', 'alphabetize-list', 'text-compare')},
-    **{slug: 'date-family.js' for slug in ('date-offset-calculator', 'business-days-calculator', 'iso-week-calculator', 'date-countdown', 'hijri-days-difference')},
+    **{slug: 'date-family.js' for slug in ('date-offset-calculator', 'business-days-calculator', 'iso-week-calculator', 'date-countdown', 'hijri-days-difference', 'ramadan-countdown', 'eid-dates')},
 }
 for slug, module in batch4_modules.items():
     module_path = ROOT / 'assets/js/tools' / module
@@ -250,7 +257,7 @@ for slug, module in batch4_modules.items():
         fail(f'Missing batch-4 module {module}')
         continue
     page_path = ROOT / 'tools' / f'{slug}.html'
-    if page_path.exists() and f'/assets/js/tools/{module}?v=20261212-1' not in page_path.read_text(encoding='utf-8'):
+    if page_path.exists() and f'/assets/js/tools/{module}?v={expected_asset_version}' not in page_path.read_text(encoding='utf-8'):
         fail(f'Batch-4 module is not linked by {slug}')
     module_source = module_path.read_text(encoding='utf-8')
     if re.search(r'https?://(?:cdn\.jsdelivr\.net|unpkg\.com|cdnjs\.cloudflare\.com)|\bsendBeacon\s*\(|\bXMLHttpRequest\b|\bWebSocket\b', module_source, re.I):
@@ -287,7 +294,7 @@ for slug in new_media_slugs:
     page = ROOT / 'tools' / f'{slug}.html'
     if page.exists():
         source = page.read_text(encoding='utf-8')
-        if '/assets/js/tools/document-media-tools.js?v=20261212-1' not in source:
+        if f'/assets/js/tools/document-media-tools.js?v={expected_asset_version}' not in source:
             fail(f'New media module is not linked by {slug}')
         if 'https://cdn.' in source or 'https://unpkg.com/' in source:
             fail(f'External CDN is referenced by {slug}')

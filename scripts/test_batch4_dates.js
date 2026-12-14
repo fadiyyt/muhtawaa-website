@@ -56,4 +56,35 @@ for(const slug of Object.keys(api.tools)) assert.ok(api.tools[slug],`${slug} reg
  assert.throws(()=>api.hijriDifference({day1:'1',month1:'1',year1:'1355',day2:'1',month2:'2',year2:'1445'},data),/غير موجود أو خارج النطاق/);
  assert.throws(()=>api.hijriDifference({...first,...second},null),/تعذر قراءة جدول/);
 }
-console.log('PASS: 5 date tools; Gregorian edges, ISO boundaries, signed countdowns, and Umm al-Qura boundaries.');
+{
+ const reference='2026-12-14';
+ const ramadan=api.ramadanCountdown(reference,data);
+ assert.equal(ramadan.hijriLabel,'1 رمضان 1448 هـ');
+ assert.equal(ramadan.date,'2027-02-08');
+ assert.equal(ramadan.daysRemaining,56);
+ assert.equal(api.calculate('ramadan-countdown',{reference},data)['الأيام المتبقية'],'56');
+ assert.equal(api.ramadanCountdown('2027-02-08',data).daysRemaining,0);
+ const nextRamadan=api.ramadanCountdown('2027-02-09',data);
+ assert.equal(nextRamadan.hijriLabel,'1 رمضان 1449 هـ');
+ assert.equal(nextRamadan.date,'2028-01-28');
+ assert.equal(nextRamadan.daysRemaining,353);
+
+ const eids=api.eidDates(reference,data);
+ assert.equal(eids.fitr.hijriLabel,'1 شوال 1448 هـ');
+ assert.equal(eids.fitr.date,'2027-03-09');
+ assert.equal(eids.fitr.daysRemaining,85);
+ assert.equal(eids.adha.hijriLabel,'10 ذو الحجة 1448 هـ');
+ assert.equal(eids.adha.date,'2027-05-16');
+ assert.equal(eids.adha.daysRemaining,153);
+ assert.equal(api.calculate('eid-dates',{reference},data)['الأيام حتى عيد الأضحى'],'153');
+ const eidDay=api.eidDates('2027-03-09',data);
+ assert.equal(eidDay.fitr.daysRemaining,0);
+ assert.equal(eidDay.adha.daysRemaining,68);
+
+ assert.deepEqual(api.hijriForGregorian('1937-03-14',data),{day:1,month:1,year:1356});
+ assert.deepEqual(api.hijriForGregorian('2077-11-16',data),{day:30,month:12,year:1500});
+ assert.throws(()=>api.ramadanCountdown('1937-03-13',data),/خارج نطاق جدول/);
+ assert.throws(()=>api.eidDates('2077-11-16',data),/الموعد التالي خارج نطاق/);
+ assert.throws(()=>api.ramadanCountdown('2027-02-30',data),/تاريخ مقارنة ميلاديًا صالحًا/);
+}
+console.log('PASS: 7 date tools; Gregorian edges, ISO boundaries, signed countdowns, and Ramadan/Eid Umm al-Qura cases.');
