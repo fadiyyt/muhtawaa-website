@@ -249,6 +249,14 @@ details p { margin-bottom: 0; color: var(--ink-soft); font-size: .9rem; }
   .tool-hero-copy h1 { font-size: 1.85rem; }
 }
 
+.home-overview { display: grid; gap: 12px; margin: 20px 0 22px; }
+.home-tool-count { display: inline-flex; width: max-content; align-items: center; gap: 7px; padding: 8px 13px; border: 1px solid var(--line); border-radius: 999px; color: var(--ink-soft); background: var(--surface); font-size: .9rem; }
+.home-tool-count strong { color: var(--brand-dark); font-size: 1.08rem; }
+.home-category-title { display: block; margin-bottom: 8px; color: var(--muted); font-size: .82rem; font-weight: 700; }
+.home-category-shortcuts { margin: 0; }
+.home-category-shortcuts a { display: inline-flex; align-items: center; gap: 7px; }
+.home-category-shortcuts a span { display: inline-grid; min-width: 1.35rem; place-items: center; padding: 1px 4px; border-radius: 999px; color: var(--brand-dark); background: var(--brand-pale); font-size: .72rem; font-weight: 800; }
+
 .category-shortcuts { display: flex; flex-wrap: wrap; gap: 8px; margin: -8px 0 22px; }
 .category-shortcuts a { padding: 7px 12px; border: 1px solid var(--line); border-radius: 999px; color: var(--brand-dark); background: var(--surface); font-size: .86rem; }
 .category-shortcuts a:hover { border-color: var(--brand); background: var(--surface-soft); }

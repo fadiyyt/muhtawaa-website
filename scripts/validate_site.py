@@ -74,6 +74,15 @@ if len(category_slugs) != len(set(category_slugs)):
     fail('Duplicate category slugs found')
 if len(tools) != 63:
     fail(f'Expected 63 tools, found {len(tools)}')
+home_source = (ROOT / 'index.html').read_text(encoding='utf-8')
+if f'<strong>{len(tools)}</strong><span>أداة متاحة</span>' not in home_source:
+    fail('Homepage tool count is missing or incorrect')
+if 'حاسبات للتاريخ والنسب والضريبة' not in home_source:
+    fail('Homepage description does not mention calculators')
+for category in categories:
+    count = sum(tool.get('category') == category.get('slug') for tool in tools)
+    if count and f'href="/categories/{category["slug"]}"' not in home_source:
+        fail(f'Homepage is missing category link: {category["slug"]}')
 
 required = ('slug', 'name', 'description', 'seoTitle', 'seoDescription', 'category', 'intro', 'summary', 'searchQuestion', 'usageHint', 'methodTitle', 'howWeCalculate', 'howTo', 'examples', 'notes', 'faq', 'relatedTools')
 priority_slugs = {'age-calculator', 'date-difference', 'hijri-converter', 'hijri-calendar', 'zakat-calculator', 'word-counter', 'percentage-calculator', 'vat-calculator', 'end-of-service-calculator', 'pdf-merge', 'pdf-split', 'images-to-pdf', 'pdf-organizer', 'ramadan-countdown', 'eid-dates'}
